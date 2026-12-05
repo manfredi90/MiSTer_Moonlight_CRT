@@ -32,4 +32,9 @@ typedef struct _HTTP_DATA {
 int http_init(const char* keyDirectory, int logLevel);
 PHTTP_DATA http_create_data();
 int http_request(char* url, PHTTP_DATA data);
+/* MiSTer Moonlight CRT: abandon the request in progress (from another thread), clear that,
+ * and the whole request's time limit (0 = none; the connection's 5 s stay) */
+void http_abort(void);
+void http_abort_reset(void);
+void http_set_timeout(long seconds);
 void http_free_data(PHTTP_DATA data);

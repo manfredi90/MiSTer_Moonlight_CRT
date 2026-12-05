@@ -460,7 +460,13 @@ int gs_pair(PSERVER_DATA server, char* pin) {
   data = http_create_data();
   if (data == NULL)
     return GS_OUT_OF_MEMORY;
-  else if ((ret = http_request(url, data)) != GS_OK)
+  /* MiSTer Moonlight CRT: the host answers this one only once the PIN is entered on the PC:
+   * no time limit (the menu's B abandons it). A client that gives up leaves a pending
+   * pairing session on the host, which Apollo keeps until it restarts. */
+  http_set_timeout(0);
+  ret = http_request(url, data);
+  http_set_timeout(60);
+  if (ret != GS_OK)
     goto cleanup;
 
   if ((ret = xml_status(data->memory, data->size) != GS_OK))

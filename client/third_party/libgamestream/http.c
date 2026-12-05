@@ -28,6 +28,19 @@ static CURL *curl;
 
 static bool debug;
 
+/* MiSTer Moonlight CRT: a request can be abandoned from another thread (the menu's B while
+ * the pairing waits for the PIN), and the pairing's wait for the PIN has no time limit */
+static volatile int abort_flag;
+
+static int _progress_curl(void *p, curl_off_t dt, curl_off_t dn, curl_off_t ut, curl_off_t un) {
+  (void)p; (void)dt; (void)dn; (void)ut; (void)un;
+  return abort_flag ? 1 : 0;
+}
+
+void http_abort(void) { abort_flag = 1; }
+void http_abort_reset(void) { abort_flag = 0; }
+void http_set_timeout(long seconds) { curl_easy_setopt(curl, CURLOPT_TIMEOUT, seconds); }
+
 static size_t _write_curl(void *contents, size_t size, size_t nmemb, void *userp)
 {
   size_t realsize = size * nmemb;
@@ -73,6 +86,8 @@ int http_init(const char* keyDirectory, int logLevel) {
   curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, _write_curl);
   curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
   curl_easy_setopt(curl, CURLOPT_SSL_SESSIONID_CACHE, 0L);
+  curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+  curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, _progress_curl);
 
   return GS_OK;
 }

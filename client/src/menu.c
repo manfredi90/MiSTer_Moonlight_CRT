@@ -20,6 +20,7 @@
 
 #include <Limelight.h>
 #include <client.h>
+#include <http.h>
 #include <errors.h>
 
 #include <limits.h>
@@ -255,8 +256,9 @@ static int job_result;
 static char job_error[160];
 static bool was_paired; /* already seen paired in this run (with the chosen PC) */
 /* One job at a time (libgamestream has a single curl handle). If the PC changes while a job
- * runs (a pairing can wait for the PIN up to 60 s) its result is dropped: only the one with
- * the current PC's number counts; the connection to the new PC starts when it ends. */
+ * runs its result is dropped: only the one with the current PC's number counts; the
+ * connection to the new PC starts when it ends. The pairing waits for the PIN with no time
+ * limit: B abandons it (http_abort). */
 static int pc_gen, job_gen;
 static bool connect_pending;
 static char job_host[64];
@@ -264,6 +266,7 @@ static char job_host[64];
 static void *job_main(void *arg) {
   int ret = GS_OK;
   job_error[0] = 0;
+  http_abort_reset();
   if (job == JOB_PAIR) {
     ret = gs_pair(&server, pin);
     if (ret != GS_OK)
@@ -872,7 +875,10 @@ static bool handle_key(int k) {
   switch (state) {
   case ST_CONNECT:
   case ST_PAIR:
-    if (k == MG_KEY_BACK) { pc_gen++; server_ok = false; cur_pc = -1; back_to_pcs(); }
+    if (k == MG_KEY_BACK) {
+      if (state == ST_PAIR) http_abort();   /* the wait for the PIN has no time limit */
+      pc_gen++; server_ok = false; cur_pc = -1; back_to_pcs();
+    }
     break;
   case ST_MESSAGE:
     if (k == MG_KEY_OK) {
